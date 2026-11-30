@@ -12,11 +12,17 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, text
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
+from app.core import security
 from app.core.config import settings
+from app.core.deps import get_db
+from app.main import app
+from app.models import Role, User
+from app.services import seed
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -75,3 +81,41 @@ def session(migrated_url):
         outer.rollback()
         conn.close()
         engine.dispose()
+
+
+@pytest.fixture
+def seeded(session):
+    """نقش‌ها، مجوزها و مراحل تولید (بدون کاربر admin)."""
+    seed.run_seed(session)
+    return session
+
+
+@pytest.fixture
+def make_user(seeded):
+    def _make(username: str, role: str = "sales", password: str = "Passw0rd-test", active: bool = True) -> User:
+        role_row = seeded.scalar(select(Role).where(Role.name == role))
+        user = User(
+            username=username,
+            password_hash=security.hash_password(password),
+            full_name=username,
+            role_id=role_row.id,
+            is_active=active,
+        )
+        seeded.add(user)
+        seeded.flush()
+        return user
+
+    return _make
+
+
+@pytest.fixture
+def client(seeded):
+    """TestClient که از همان جلسه (تراکنش برگشت‌پذیر) تست استفاده می‌کند."""
+    app.dependency_overrides[get_db] = lambda: seeded
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+def auth_headers(user: User) -> dict:
+    return {"Authorization": f"Bearer {security.create_access_token(user.id)}"}

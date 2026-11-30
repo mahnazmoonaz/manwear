@@ -1,7 +1,10 @@
 from fastapi import FastAPI
 
-from app.api import health
+from app.api import audit, auth, health, roles, users
+from app.core.errors import register_error_handlers
 
 app = FastAPI(title="manwear", version="0.1.0")
+register_error_handlers(app)
 
-app.include_router(health.router, prefix="/api/v1")
+for module in (health, auth, users, roles, audit):
+    app.include_router(module.router, prefix="/api/v1")

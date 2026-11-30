@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     ai_model: str = "deepseek-chat"
     ai_daily_summary_time: str = "07:00"
     tz: str = "Asia/Tehran"
+    # فقط برای seed اولیه؛ هرگز در کد نوشته نمی‌شود
+    admin_username: str = ""
+    admin_password: str = ""
 
 
 settings = Settings()

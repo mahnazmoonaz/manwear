@@ -1,5 +1,24 @@
-from sqlalchemy.orm import DeclarativeBase
+from app.models.ai_audit import AiSuggestion, AuditLog
+from app.models.base import Base
+from app.models.catalog import BomItem, Customer, Material, Product, ProductVariant, Supplier
+from app.models.finance import AccountingPeriod, CostParam, FinancialEntry
+from app.models.identity import Permission, Role, RolePermission, User
+from app.models.inventory import MaterialMove, ProductMove
+from app.models.marketing import Campaign, Lead, Quote, QuoteItem
+from app.models.orders import Order, OrderItem
+from app.models.production import ProductionLog, ProductionRun, ProductionStep, QualityCheck
+from app.models.purchasing import (
+    PurchaseOrder,
+    PurchaseOrderItem,
+    PurchaseRequest,
+    PurchaseRequestItem,
+)
 
-
-class Base(DeclarativeBase):
-    """Base class for all SQLAlchemy models (tables are added in step 0.2)."""
+__all__ = [
+    "AccountingPeriod", "AiSuggestion", "AuditLog", "Base", "BomItem", "Campaign", "CostParam",
+    "Customer", "FinancialEntry", "Lead", "Material", "MaterialMove", "Order", "OrderItem",
+    "Permission", "Product", "ProductMove", "ProductVariant", "ProductionLog", "ProductionRun",
+    "ProductionStep", "PurchaseOrder", "PurchaseOrderItem", "PurchaseRequest",
+    "PurchaseRequestItem", "QualityCheck", "Quote", "QuoteItem", "Role", "RolePermission",
+    "Supplier", "User",
+]

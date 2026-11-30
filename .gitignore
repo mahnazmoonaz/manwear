@@ -1,0 +1,16 @@
+# secrets
+.env
+# node
+node_modules/
+# build outputs
+dist/
+build/
+frontend/dist/
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.egg-info/
+# misc
+.DS_Store

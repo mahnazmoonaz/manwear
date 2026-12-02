@@ -1,17 +1,14 @@
-# secrets
-.env
-# node
 node_modules/
-# build outputs
+.env
+.env.*
+!.env.example
 dist/
 build/
 frontend/dist/
-# python
+backend/build/
 __pycache__/
 *.pyc
-.pytest_cache/
 .venv/
-*.egg-info/
-# misc
+.pytest_cache/
+coverage/
 .DS_Store
-*.zip

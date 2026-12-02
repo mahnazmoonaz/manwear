@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CommonMixin
@@ -12,6 +12,7 @@ class Customer(CommonMixin, Base):
     name: Mapped[str] = mapped_column(String(150), index=True)
     phone: Mapped[str | None] = mapped_column(String(30))
     address: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
 
 class Supplier(CommonMixin, Base):
@@ -20,6 +21,7 @@ class Supplier(CommonMixin, Base):
     name: Mapped[str] = mapped_column(String(150), index=True)
     phone: Mapped[str | None] = mapped_column(String(30))
     address: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
 
 class Product(CommonMixin, Base):
@@ -27,6 +29,7 @@ class Product(CommonMixin, Base):
 
     name: Mapped[str] = mapped_column(String(150), index=True)
     description: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
 
 class Material(CommonMixin, Base):
@@ -36,6 +39,7 @@ class Material(CommonMixin, Base):
     name: Mapped[str] = mapped_column(String(150), index=True)
     unit: Mapped[str] = mapped_column(String(30))
     min_stock: Mapped[Decimal] = mapped_column(Numeric(14, 3), server_default="0")
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
 
 class ProductVariant(CommonMixin, Base):
@@ -48,6 +52,7 @@ class ProductVariant(CommonMixin, Base):
     size: Mapped[str] = mapped_column(String(20))
     color: Mapped[str] = mapped_column(String(50))
     sku: Mapped[str] = mapped_column(String(80), unique=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
 
 class BomItem(CommonMixin, Base):

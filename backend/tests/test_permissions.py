@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from sqlalchemy import func, select
 
@@ -15,7 +17,7 @@ def test_every_protected_endpoint_requires_a_token(client):
     for path, methods in app.openapi()["paths"].items():
         if path in PUBLIC:
             continue
-        url = path.replace("{user_id}", "1").replace("{role_id}", "1")
+        url = re.sub(r"\{[^}]+\}", "1", path)
         for method in methods:
             r = client.request(method.upper(), url)
             assert r.status_code == 401, f"{method.upper()} {path} بدون توکن باز است"

@@ -20,7 +20,7 @@ export const MENU: MenuItem[] = [
   { path: "/finance", label: "مالی", roles: ["admin", "manager", "accountant"] },
   { path: "/marketing", label: "بازاریابی", roles: ["admin", "manager", "sales"] },
   { path: "/assistant", label: "دستیار هوشمند", roles: ["admin", "manager"] },
-  { path: "/reports", label: "گزارش‌ها", roles: ["admin", "manager", "sales", "accountant"] },
+  { path: "/reports", label: "گزارش‌ها", roles: ["admin", "manager", "sales"] },
   { path: "/users", label: "کاربران و نقش‌ها", roles: ["admin"] },
   { path: "/audit", label: "لاگ ممیزی", roles: ["admin", "manager"] },
 ];

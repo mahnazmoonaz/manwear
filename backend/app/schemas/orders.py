@@ -80,6 +80,30 @@ class OrderItemOut(BaseModel):
     line_total: int
 
 
+class DeliverLine(BaseModel):
+    variant_id: int
+    product_name: str
+    sku: str
+    size: str
+    color: str
+    qty: int
+    ordered_qty: int
+    unit_price: int
+    amount: int
+
+
+class DeliverIn(_Strict):
+    """مبلغ دریافتی هنگام تحویل اختیاری است (صفر = تحویل نسیه)."""
+
+    received_amount: Annotated[int, Field(ge=0, le=10**13)] = 0
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
+class PaymentIn(_Strict):
+    amount: Annotated[int, Field(gt=0, le=10**13)]
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
 class OrderDetail(BaseModel):
     id: int
     customer_id: int
@@ -92,7 +116,13 @@ class OrderDetail(BaseModel):
     note: str | None
     created_at: datetime
     created_by: int | None
+    delivered_at: datetime | None = None
     items: list[OrderItemOut]
+    # محصول آمادهٔ تحویل (فقط در وضعیت ready) و مبلغ‌ها (در وضعیت delivered/closed)
+    to_deliver: list[DeliverLine] = []
+    delivered_amount: int | None = None
+    received_amount: int | None = None
+    balance: int | None = None
     # عملیات مجاز برای کاربر فعلی در وضعیت فعلی: edit | submit | approve | cancel
     actions: list[str]
     next_statuses: list[str]

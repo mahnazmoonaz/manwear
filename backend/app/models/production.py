@@ -8,6 +8,7 @@ from app.models.base import Base, CommonMixin, in_values
 RUN_STATUSES = ("in_progress", "qc", "rework", "completed", "cancelled")
 QC_RESULTS = ("pass", "fail")
 QC_DECISIONS = ("rework", "accept", "reject")
+DISPOSITION_KINDS = QC_DECISIONS
 
 
 class ProductionStep(CommonMixin, Base):
@@ -58,3 +59,26 @@ class QualityCheck(CommonMixin, Base):
     reason: Mapped[str | None] = mapped_column(Text)
     decision: Mapped[str | None] = mapped_column(String(10))
     decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ProductionDisposition(CommonMixin, Base):
+    """تکلیف قطعات معیوب بر اساس تصمیم کیفیت (quality.decide).
+
+    rework: بازگشت به یک مرحلهٔ تولید (step_id الزامی)؛ accept: پذیرش با عیب؛ reject: رد (ضایعات).
+    قطعات معیوب باقی‌مانده = جمع معیوب‌های ثبت‌شده − جمع این رکوردها.
+    """
+
+    __tablename__ = "production_dispositions"
+    __table_args__ = (
+        in_values("kind", DISPOSITION_KINDS, "kind_valid"),
+        CheckConstraint("qty > 0", name="qty_positive"),
+        CheckConstraint(
+            "(kind = 'rework' AND step_id IS NOT NULL) OR (kind <> 'rework' AND step_id IS NULL)", name="shape_valid"
+        ),
+    )
+
+    run_id: Mapped[int] = mapped_column(ForeignKey("production_runs.id"), index=True)
+    check_id: Mapped[int] = mapped_column(ForeignKey("quality_checks.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    step_id: Mapped[int | None] = mapped_column(ForeignKey("production_steps.id"))
+    qty: Mapped[int] = mapped_column(Integer)

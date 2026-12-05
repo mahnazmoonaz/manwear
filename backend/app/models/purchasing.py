@@ -30,6 +30,8 @@ class PurchaseOrder(CommonMixin, Base):
     __tablename__ = "purchase_orders"
     __table_args__ = (in_values("status", PURCHASE_STATUSES, "status_valid"),)
 
+    # هر درخواست خرید حداکثر یک سفارش خرید دارد (همهٔ اقلام از یک تأمین‌کننده)
+    request_id: Mapped[int | None] = mapped_column(ForeignKey("purchase_requests.id"), unique=True)
     supplier_id: Mapped[int] = mapped_column(ForeignKey("suppliers.id"), index=True)
     status: Mapped[str] = mapped_column(String(30), server_default="requested", index=True)
     approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))

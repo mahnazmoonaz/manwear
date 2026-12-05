@@ -6,6 +6,9 @@ import { Button } from "../components/Button";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { Form, TextAreaField, TextField } from "../components/Form";
+import { MaterialNeeds } from "../components/MaterialNeeds";
+import { DeliverySection } from "../components/DeliverySection";
+import { ProductionSection } from "../components/ProductionSection";
 import { FormDialog } from "../components/FormDialog";
 import { JalaliDatePicker } from "../components/JalaliDatePicker";
 import { Stepper } from "../components/Stepper";
@@ -141,6 +144,10 @@ export function OrderDetailPage() {
         <h2 id="items-h">اقلام سفارش</h2>
         <DataTable columns={columns} rows={order.items} rowKey={(r) => r.id} searchable={false} pageSize={50} />
       </section>
+
+      <MaterialNeeds order={order} onOrderChanged={setOrder} />
+      <ProductionSection order={order} onOrderChanged={setOrder} />
+      <DeliverySection order={order} onOrderChanged={setOrder} />
 
       <ConfirmDialog
         open={dialog === "submit"} title="ارسال سفارش برای تأیید" busy={busy} confirmLabel="ارسال"

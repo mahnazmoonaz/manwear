@@ -79,8 +79,201 @@ export interface OrderDetail {
   created_by: number | null;
   items: OrderItem[];
   /** عملیات مجاز برای کاربر فعلی در وضعیت فعلی (سرور تعیین می‌کند) */
-  actions: ("edit" | "submit" | "approve" | "cancel")[];
+  actions: ("edit" | "submit" | "approve" | "cancel" | "check_materials" | "allocate" | "request_purchase" | "start_production" | "deliver" | "record_payment" | "close")[];
   next_statuses: string[];
+  // فیلدهای تحویل را سرور همیشه می‌فرستد؛ اختیاری‌اند تا داده‌های قدیمی/آزمایشی هم معتبر باشند
+  delivered_at?: string | null;
+  /** محصول آمادهٔ تحویل (فقط در وضعیت ready) */
+  to_deliver?: DeliverLine[];
+  /** مبلغ‌ها فقط در وضعیت delivered/closed پر است */
+  delivered_amount?: number | null;
+  received_amount?: number | null;
+  balance?: number | null;
+}
+export interface DeliverLine {
+  variant_id: number;
+  product_name: string;
+  sku: string;
+  size: string;
+  color: string;
+  qty: number;
+  ordered_qty: number;
+  unit_price: number;
+  amount: number;
 }
 
 export interface Customer extends Party {}
+
+export interface StockRow {
+  material_id: number;
+  name: string;
+  unit: string;
+  min_stock: number;
+  is_active: boolean;
+  stock: number;
+  reserved: number;
+  available: number;
+  below_min: boolean;
+}
+export interface MaterialMove {
+  id: number;
+  material_id: number;
+  type: "receipt" | "issue" | "adjust" | "return";
+  qty: number;
+  balance_after: number;
+  ref_type: string | null;
+  ref_id: number | null;
+  unit_cost: number | null;
+  created_at: string;
+  created_by_name: string | null;
+}
+export interface NeedLine {
+  material_id: number;
+  material_name: string;
+  unit: string;
+  required: number;
+  issued: number;
+  remaining: number;
+  stock: number;
+  reserved_by_others: number;
+  available: number;
+  shortfall: number;
+}
+export interface Needs {
+  order_id: number;
+  status: string;
+  sufficient: boolean;
+  has_reservation: boolean;
+  lines: NeedLine[];
+}
+
+export interface PurchaseRequest {
+  id: number;
+  order_id: number | null;
+  status: string;
+  created_at: string;
+  purchase_order_id: number | null;
+  items: { material_id: number; material_name: string; unit: string; qty: number }[];
+}
+export interface PurchaseOrderRow {
+  id: number;
+  request_id: number | null;
+  order_id: number | null;
+  supplier_name: string;
+  status: string;
+  total_amount: number;
+  items_count: number;
+  received_items_count: number;
+  created_at: string;
+}
+export interface PoItem {
+  id: number;
+  material_id: number;
+  material_name: string;
+  unit: string;
+  qty: number;
+  unit_price: number;
+  received_qty: number;
+  remaining_qty: number;
+  line_total: number;
+}
+export interface PurchaseOrder {
+  id: number;
+  request_id: number | null;
+  order_id: number | null;
+  supplier_id: number;
+  supplier_name: string;
+  status: string;
+  approved_by: number | null;
+  approved_at: string | null;
+  created_at: string;
+  total_amount: number;
+  received_amount: number;
+  items: PoItem[];
+  /** عملیات مجاز برای کاربر فعلی (سرور تعیین می‌کند) */
+  actions: ("approve" | "receive")[];
+}
+
+export interface Stage {
+  code: string;
+  name: string;
+  input: number;
+  good: number;
+  defective: number;
+  scrap: number;
+  wip: number;
+  waste_rate: number | null;
+}
+export interface QcCheck {
+  id: number;
+  result: "pass" | "fail";
+  reason: string | null;
+  decision: "rework" | "accept" | "reject" | null;
+  decided_by_name: string | null;
+  created_at: string;
+}
+export interface RunLog {
+  id: number;
+  step_code: string;
+  step_name: string;
+  good: number;
+  defective: number;
+  scrap: number;
+  operator_name: string | null;
+  at: string;
+}
+export interface RunDetail {
+  id: number;
+  order_id: number;
+  customer_name: string;
+  order_status: string;
+  status: string;
+  created_at: string;
+  ordered_qty: number;
+  stages: Stage[];
+  outstanding_defects: number;
+  accepted_qty: number;
+  rejected_qty: number;
+  final_good: number;
+  waste_rate: number | null;
+  pending_decision: boolean;
+  checks: QcCheck[];
+  logs: RunLog[];
+  /** عملیات مجاز برای کاربر فعلی (سرور تعیین می‌کند) */
+  actions: ("log" | "qc" | "decide")[];
+}
+export interface RunRow {
+  id: number;
+  order_id: number;
+  customer_name: string;
+  status: string;
+  ordered_qty: number;
+  final_good: number;
+  waste_rate: number | null;
+  created_at: string;
+}
+
+export interface DashboardData {
+  month: { from: string; to: string; label: string };
+  cards: { open_orders: number; in_production: number; low_stock: number | null; month_sales: number | null; month_orders: number | null };
+  alerts: { code: string; level: "danger" | "warning" | "info"; title: string; count: number; items: { label: string; path: string }[] }[];
+}
+export interface SalesReport {
+  date_from: string;
+  date_to: string;
+  summary: { orders_count: number; delivered_qty: number; sales_amount: number; received_amount: number };
+  rows: { order_id: number; customer_name: string; delivered_date: string; delivered_date_jalali: string; qty: number; amount: number }[];
+  by_product: { product_name: string; qty: number; amount: number }[];
+}
+export interface ProductionReport {
+  date_from: string;
+  date_to: string;
+  summary: { runs_started: number; completed_runs: number; finished_goods: number; qc_pass: number; qc_fail: number; processed: number; defective: number; scrap: number; waste_rate: number | null };
+  rows: { code: string; name: string; good: number; defective: number; scrap: number; processed: number; waste_rate: number | null }[];
+}
+export interface InventoryReport {
+  date_from: string;
+  date_to: string;
+  summary: { materials_count: number; below_min_count: number; receipts_value: number };
+  rows: { material_id: number; name: string; unit: string; opening: number; receipts: number; issues: number; returns: number; adjustments: number; closing: number; min_stock: number; below_min: boolean; receipts_value: number }[];
+}

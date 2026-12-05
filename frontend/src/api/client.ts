@@ -124,3 +124,21 @@ export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) return e.message;
   return UNKNOWN_ERROR;
 }
+
+/** دانلود فایل (Excel/CSV) با همان احراز هویت؛ خطای سرور به ApiError فارسی تبدیل می‌شود. */
+export async function downloadFile(path: string, query: RequestOptions["query"], fallbackName: string): Promise<void> {
+  const opts: RequestOptions = { query };
+  let res = await rawFetch(path, opts, true);
+  if (res.status === 401 && (await refreshSession())) res = await rawFetch(path, opts, true);
+  if (!res.ok) throw await toApiError(res);
+  const blob = await res.blob();
+  const match = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = match?.[1] ?? fallbackName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

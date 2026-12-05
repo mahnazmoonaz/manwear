@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, Numeric, String
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CommonMixin, Rial, in_values
@@ -27,6 +27,23 @@ class MaterialMove(CommonMixin, Base):
     ref_type: Mapped[str | None] = mapped_column(String(50))
     ref_id: Mapped[int | None] = mapped_column(Integer)
     unit_cost: Mapped[int | None] = mapped_column(Rial)
+
+
+class MaterialReservation(CommonMixin, Base):
+    """رزرو ماده برای یک سفارش؛ qty = مقدار هنوز حواله‌نشده که برای این سفارش نگه داشته شده است.
+
+    موجودی قابل‌استفاده یک ماده = موجودی (جمع حرکات) − جمع رزروهای سفارش‌های دیگر.
+    """
+
+    __tablename__ = "material_reservations"
+    __table_args__ = (
+        UniqueConstraint("order_id", "material_id", name="uq_material_reservations_pair"),
+        CheckConstraint("qty >= 0", name="qty_nonneg"),
+    )
+
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
+    material_id: Mapped[int] = mapped_column(ForeignKey("materials.id"), index=True)
+    qty: Mapped[Decimal] = mapped_column(Numeric(14, 3))
 
 
 class ProductMove(CommonMixin, Base):

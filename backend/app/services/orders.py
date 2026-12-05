@@ -14,6 +14,7 @@ from app.core.text import normalize_digits
 from app.models import Customer, Order, OrderItem, Product, ProductVariant, User
 from app.models.orders import ORDER_STATUSES
 from app.services import audit
+from app.services import inventory, order_money
 from app.services import auth as auth_service
 from app.services._crud import like_patterns
 
@@ -50,6 +51,10 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     "cancelled": frozenset(),
 }
 assert set(TRANSITIONS) == set(ORDER_STATUSES)
+
+# بررسی/رزرو مواد (مجوز order:allocate) و حواله (مجوز stock:issue)
+MATERIAL_CHECK_STATUSES = frozenset({"approved", "materials_check", "waiting_purchase"})
+ALLOCATE_STATUSES = frozenset({"materials_check", "waiting_purchase"})
 
 # لغو فقط قبل از in_production
 CANCELLABLE = frozenset(s for s, nxt in TRANSITIONS.items() if "cancelled" in nxt)
@@ -100,9 +105,33 @@ def available_actions(db: Session, user: User, order: Order) -> list[str]:
         actions += ["edit", "submit"]
     if order.status == "pending_approval" and can("price.approve"):
         actions.append("approve")
+    if order.status in MATERIAL_CHECK_STATUSES and can("order:allocate"):
+        actions.append("check_materials")
+    if order.status in ALLOCATE_STATUSES and can("stock:issue"):
+        actions.append("allocate")
+    if order.status == "waiting_purchase" and can("purchase:request"):
+        actions.append("request_purchase")
+    if order.status == "materials_allocated" and can("production:log"):
+        actions.append("start_production")
+    if order.status == "ready" and can("order:deliver"):
+        actions.append("deliver")
+    if order.status == "delivered":
+        balance = order_money.delivered_amount(db, order.id) - order_money.received_amount(db, order.id)
+        if balance > 0 and can("finance:entry"):
+            actions.append("record_payment")
+        if balance <= 0 and can("order:deliver"):
+            actions.append("close")
     if order.status in CANCELLABLE and can("order:cancel"):
         actions.append("cancel")
     return actions
+
+
+def _money(db: Session, order: Order) -> dict:
+    if order.status not in ("delivered", "closed"):
+        return {"delivered_amount": None, "received_amount": None, "balance": None}
+    delivered = order_money.delivered_amount(db, order.id)
+    received = order_money.received_amount(db, order.id)
+    return {"delivered_amount": delivered, "received_amount": received, "balance": delivered - received}
 
 
 def get_order(db: Session, user: User, order_id: int) -> dict:
@@ -135,6 +164,9 @@ def get_order(db: Session, user: User, order_id: int) -> dict:
             }
             for i, v, p in rows
         ],
+        "delivered_at": order.delivered_at,
+        "to_deliver": order_money.to_deliver(db, order.id) if order.status == "ready" else [],
+        **_money(db, order),
         "actions": available_actions(db, user, order),
         "next_statuses": next_statuses(order.status),
     }
@@ -217,12 +249,16 @@ def _require_transition(order: Order, to: str) -> None:
         )
 
 
-def _finish(db: Session, actor: User, ip: str | None, order: Order, action: str, before: dict, extra: dict | None = None) -> None:
+def _finish(
+    db: Session, actor: User, ip: str | None, order: Order, action: str, before: dict, extra: dict | None = None,
+    commit: bool = True,
+) -> None:
     db.flush()
     db.refresh(order)
     after = _snapshot(db, order) | (extra or {})
     audit.record(db, user_id=actor.id, action=action, entity="order", entity_id=order.id, before=before, after=after, ip=ip)
-    db.commit()
+    if commit:
+        db.commit()
 
 
 def change_status(db: Session, actor: User, ip: str | None, order_id: int, to: str, action: str, extra: dict | None = None) -> Order:
@@ -340,6 +376,24 @@ def approve_order(db: Session, actor: User, ip: str | None, order_id: int, data:
 
 
 def cancel_order(db: Session, actor: User, ip: str | None, order_id: int, reason: str) -> dict:
-    """لغو فقط قبل از in_production؛ مجوز order:cancel فقط در اختیار manager/admin است."""
-    change_status(db, actor, ip, order_id, "cancelled", "order.cancel", extra={"reason": reason})
+    """لغو فقط قبل از in_production؛ مجوز order:cancel فقط در اختیار manager/admin است.
+
+    رزروهای مواد آزاد می‌شود و موادِ حواله‌شده با حرکت «برگشت» به انبار برمی‌گردد (همه در یک تراکنش).
+    """
+    order = _load(db, order_id, lock=True)
+    _require_transition(order, "cancelled")
+    before = _snapshot(db, order)
+    stock_effect = inventory.release_order(db, actor, ip, order.id)
+    order.status = "cancelled"
+    extra = {"reason": reason}
+    if stock_effect["released"] or stock_effect["returned"]:
+        extra["stock"] = stock_effect
+    _finish(db, actor, ip, order, "order.cancel", before, extra)
     return get_order(db, actor, order_id)
+
+
+# نام‌های عمومی برای سرویس‌های مرتبط (برنامه‌ریزی مواد، خرید، تولید، تحویل)
+load_order = _load
+order_snapshot = _snapshot
+finish_change = _finish
+require_transition = _require_transition

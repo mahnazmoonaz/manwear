@@ -6,8 +6,11 @@ from app.core.errors import AppError
 from app.core.permissions import require_permission
 from app.models import User
 from app.models.orders import ORDER_STATUSES
-from app.schemas.orders import OrderApprove, OrderCancel, OrderCreate, OrderDetail, OrderPage, OrderUpdate
+from app.schemas.orders import DeliverIn, OrderApprove, OrderCancel, OrderCreate, OrderDetail, OrderPage, OrderUpdate, PaymentIn
+from app.schemas.inventory import NeedsOut
+from app.services import delivery as delivery_service
 from app.services import orders as orders_service
+from app.services import planning
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -71,3 +74,55 @@ def cancel_order(
     db: Session = Depends(get_db), ip: str | None = Depends(client_ip),
 ):
     return orders_service.cancel_order(db, actor, ip, order_id, body.reason)
+
+
+@router.get("/{order_id}/material-needs", response_model=NeedsOut)
+def preview_material_needs(order_id: int, _: User = Depends(require_permission("stock:read")), db: Session = Depends(get_db)):
+    """فقط محاسبهٔ نیاز مواد و کسری (بدون تغییر)."""
+    return planning.preview_needs(db, order_id)
+
+
+@router.post("/{order_id}/material-needs", response_model=NeedsOut)
+def check_material_needs(
+    order_id: int, actor: User = Depends(require_permission("order:allocate")),
+    db: Session = Depends(get_db), ip: str | None = Depends(client_ip),
+):
+    """محاسبه و بررسی مواد: کافی ⇒ رزرو؛ ناکافی ⇒ «در انتظار خرید»."""
+    return planning.check_materials(db, actor, ip, order_id)
+
+
+@router.post("/{order_id}/allocate", response_model=NeedsOut)
+def allocate_materials(
+    order_id: int, actor: User = Depends(require_permission("stock:issue")),
+    db: Session = Depends(get_db), ip: str | None = Depends(client_ip),
+):
+    """حواله: خروج مواد از انبار برای سفارش و انتقال به «مواد تخصیص‌یافته»."""
+    return planning.allocate(db, actor, ip, order_id)
+
+
+@router.post("/{order_id}/deliver", response_model=OrderDetail)
+def deliver_order(
+    order_id: int, body: DeliverIn | None = None, actor: User = Depends(require_permission("order:deliver")),
+    db: Session = Depends(get_db), ip: str | None = Depends(client_ip),
+):
+    """تحویل: خروج محصول از انبار، ثبت زمان تحویل و (اختیاری) دریافت وجه؛ وضعیت ⇒ delivered."""
+    body = body or DeliverIn()
+    return delivery_service.deliver(db, actor, ip, order_id, body.received_amount, body.note)
+
+
+@router.post("/{order_id}/payments", response_model=OrderDetail, status_code=201)
+def record_payment(
+    order_id: int, body: PaymentIn, actor: User = Depends(require_permission("finance:entry")),
+    db: Session = Depends(get_db), ip: str | None = Depends(client_ip),
+):
+    """ثبت دریافت وجه (سند ساده) برای سفارش تحویل‌شده."""
+    return delivery_service.record_payment(db, actor, ip, order_id, body.amount, body.note)
+
+
+@router.post("/{order_id}/close", response_model=OrderDetail)
+def close_order(
+    order_id: int, actor: User = Depends(require_permission("order:deliver")),
+    db: Session = Depends(get_db), ip: str | None = Depends(client_ip),
+):
+    """بستن سفارش بعد از تسویه کامل مبلغ تحویل‌شده."""
+    return delivery_service.close(db, actor, ip, order_id)

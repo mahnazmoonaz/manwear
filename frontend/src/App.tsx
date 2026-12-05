@@ -3,17 +3,24 @@ import { useAuth } from "./auth/AuthContext";
 import { MENU, menuForRole } from "./auth/menu";
 import { Layout } from "./components/Layout";
 import { LoginPage } from "./pages/LoginPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { ReportsPage } from "./pages/ReportsPage";
+import { InventoryPage } from "./pages/InventoryPage";
 import { MaterialsPage } from "./pages/MaterialsPage";
 import { OrderDetailPage } from "./pages/OrderDetailPage";
 import { OrderFormPage } from "./pages/OrderFormPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { PartiesPage } from "./pages/PartiesPage";
+import { ProductionPage } from "./pages/ProductionPage";
+import { RunPage } from "./pages/RunPage";
+import { PurchaseOrderDetailPage } from "./pages/PurchaseOrderDetailPage";
+import { PurchasingPage } from "./pages/PurchasingPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import type { ReactNode } from "react";
 
-const IMPLEMENTED = new Set(["/customers", "/suppliers", "/materials", "/products", "/orders"]);
+const IMPLEMENTED = new Set(["/customers", "/suppliers", "/materials", "/products", "/orders", "/inventory", "/purchasing", "/production", "/dashboard", "/reports"]);
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -45,6 +52,13 @@ export function App() {
         <Route path="/customers" element={<RoleRoute path="/customers"><PartiesPage path="/customers" title="مشتریان" singular="مشتری" writePermission="customer:write" /></RoleRoute>} />
         <Route path="/suppliers" element={<RoleRoute path="/suppliers"><PartiesPage path="/suppliers" title="تأمین‌کنندگان" singular="تأمین‌کننده" writePermission="supplier:write" /></RoleRoute>} />
         <Route path="/materials" element={<RoleRoute path="/materials"><MaterialsPage /></RoleRoute>} />
+        <Route path="/inventory" element={<RoleRoute path="/inventory"><InventoryPage /></RoleRoute>} />
+        <Route path="/purchasing" element={<RoleRoute path="/purchasing"><PurchasingPage /></RoleRoute>} />
+        <Route path="/purchasing/orders/:id" element={<RoleRoute path="/purchasing"><PurchaseOrderDetailPage /></RoleRoute>} />
+        <Route path="/production" element={<RoleRoute path="/production"><ProductionPage /></RoleRoute>} />
+        <Route path="/production/:id" element={<RoleRoute path="/production"><RunPage /></RoleRoute>} />
+        <Route path="/dashboard" element={<RoleRoute path="/dashboard"><DashboardPage /></RoleRoute>} />
+        <Route path="/reports" element={<RoleRoute path="/reports"><ReportsPage /></RoleRoute>} />
         <Route path="/orders" element={<RoleRoute path="/orders"><OrdersPage /></RoleRoute>} />
         <Route path="/orders/new" element={<RoleRoute path="/orders"><OrderFormPage /></RoleRoute>} />
         <Route path="/orders/:id" element={<RoleRoute path="/orders"><OrderDetailPage /></RoleRoute>} />

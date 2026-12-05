@@ -285,7 +285,7 @@ def test_cancel_not_allowed_from_production_onward(client, seeded, sales, mgr, s
     seeded.flush()
     r = client.post(f"{API}/orders/{o['id']}/cancel", headers=auth_headers(mgr), json={"reason": "تست"})
     assert r.status_code == 409 and r.json()["code"] == "invalid_transition"
-    assert client.get(f"{API}/orders/{o['id']}", headers=auth_headers(mgr)).json()["actions"] == []
+    assert "cancel" not in client.get(f"{API}/orders/{o['id']}", headers=auth_headers(mgr)).json()["actions"]
     assert audits(seeded, "order.cancel") == []
 
 

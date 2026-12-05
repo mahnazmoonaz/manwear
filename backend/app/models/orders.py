@@ -25,6 +25,8 @@ class Order(CommonMixin, Base):
     total_price: Mapped[int] = mapped_column(Rial, server_default="0")
     price_approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     price_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # زمان تحویل (UTC)؛ مبنای محاسبهٔ فروش در گزارش‌ها
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     note: Mapped[str | None] = mapped_column(Text)
 
 

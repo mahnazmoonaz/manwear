@@ -204,3 +204,19 @@ a.link { color: inherit; font-weight: 600; text-decoration: underline; text-deco
 .total-bar { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; font-weight: 700; }
 .banner-cancelled { background: var(--danger-soft); color: var(--danger); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 16px; }
 @media (max-width: 900px) { .item-row { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- Production (workshop / mobile-first) ---------- */
+.step-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.stage-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 8px; }
+.stage-card h3 { margin: 0; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
+.stage-card.active { border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass-soft); }
+.stage-card dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.stage-card dt { color: var(--muted); font-size: 13px; }
+.stage-card dd { margin: 0; font-weight: 700; font-size: 17px; }
+.btn.big { min-height: 52px; font-size: 17px; width: 100%; }
+.big-inputs .input { min-height: 52px; font-size: 20px; }
+.summary-row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.summary-row .card { padding: 12px 16px; }
+.summary-row b { display: block; font-size: 22px; }
+.preview-box { background: var(--brass-soft); border-radius: var(--radius); padding: 10px 14px; }
+@media (max-width: 600px) { .content { padding: 12px; } .page-head .row-actions { width: 100%; } .page-head .row-actions .btn { flex: 1; } }

@@ -3,6 +3,7 @@ import { useAuth } from "./auth/AuthContext";
 import { MENU, menuForRole } from "./auth/menu";
 import { Layout } from "./components/Layout";
 import { LoginPage } from "./pages/LoginPage";
+import { FinancePage } from "./pages/FinancePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { InventoryPage } from "./pages/InventoryPage";
@@ -20,7 +21,7 @@ import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import type { ReactNode } from "react";
 
-const IMPLEMENTED = new Set(["/customers", "/suppliers", "/materials", "/products", "/orders", "/inventory", "/purchasing", "/production", "/dashboard", "/reports"]);
+const IMPLEMENTED = new Set(["/customers", "/suppliers", "/materials", "/products", "/orders", "/inventory", "/purchasing", "/production", "/dashboard", "/reports", "/finance"]);
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -59,6 +60,7 @@ export function App() {
         <Route path="/production/:id" element={<RoleRoute path="/production"><RunPage /></RoleRoute>} />
         <Route path="/dashboard" element={<RoleRoute path="/dashboard"><DashboardPage /></RoleRoute>} />
         <Route path="/reports" element={<RoleRoute path="/reports"><ReportsPage /></RoleRoute>} />
+        <Route path="/finance" element={<RoleRoute path="/finance"><FinancePage /></RoleRoute>} />
         <Route path="/orders" element={<RoleRoute path="/orders"><OrdersPage /></RoleRoute>} />
         <Route path="/orders/new" element={<RoleRoute path="/orders"><OrderFormPage /></RoleRoute>} />
         <Route path="/orders/:id" element={<RoleRoute path="/orders"><OrderDetailPage /></RoleRoute>} />

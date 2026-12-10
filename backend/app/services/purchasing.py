@@ -14,10 +14,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
+from app.core.timeutil import local_today
 from app.models import (
     FinancialEntry, Material, PurchaseOrder, PurchaseOrderItem, PurchaseRequest, PurchaseRequestItem, Supplier, User,
 )
-from app.services import audit, inventory
+from app.services import audit, finance, inventory
 from app.services import auth as auth_service
 from app.services import orders as orders_service
 from app.services import planning
@@ -318,6 +319,7 @@ def receive(db: Session, actor: User, ip: str | None, po_id: int, lines: list[di
         if not materials[item.material_id].is_active:
             raise AppError(422, "material_inactive", f"ماده «{materials[item.material_id].name}» غیرفعال است.")
 
+    finance.assert_period_open(db, local_today())  # سند بدهیِ این دریافت در دورهٔ بسته ثبت نمی‌شود
     before = _po_snapshot(db, po)
     req = db.get(PurchaseRequest, po.request_id) if po.request_id else None
     moves, debt = [], 0
@@ -335,7 +337,7 @@ def receive(db: Session, actor: User, ip: str | None, po_id: int, lines: list[di
     entry_id = None
     if debt > 0:
         entry = FinancialEntry(
-            type="expense", amount=debt, entry_date=datetime.now(timezone.utc).date(), status="draft",
+            type="expense", amount=debt, entry_date=local_today(), status="draft",
             description=f"بدهی تأمین‌کننده بابت دریافت کالا از سفارش خرید شمارهٔ {po.id}",
             order_id=req.order_id if req else None, supplier_id=po.supplier_id, created_by=actor.id,
         )

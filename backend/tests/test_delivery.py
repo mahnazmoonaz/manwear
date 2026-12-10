@@ -65,12 +65,15 @@ def test_deliver_moves_stock_out_and_records_receipt(shop):
     assert product_stock(w) == {"C-L-B": 0, "C-M-B": 0}
     moves = list(w.db.scalars(select(ProductMove).where(ProductMove.type == "delivery")))
     assert len(moves) == 2 and all(m.ref_type == "order" and m.ref_id == oid and m.qty < 0 for m in moves)
-    entry = w.db.scalars(select(FinancialEntry)).one()
+    entry = w.db.scalars(select(FinancialEntry).where(FinancialEntry.type == "receipt")).one()
     assert (entry.type, entry.amount, entry.status, entry.order_id, entry.customer_id) == ("receipt", 5_000_000, "draft", oid, w.customer["id"])
+    # فروش همین تحویل هم به‌صورت سند پیش‌نویس ثبت می‌شود (بدهکار شدن مشتری)
+    sale = w.db.scalars(select(FinancialEntry).where(FinancialEntry.type == "income")).one()
+    assert (sale.amount, sale.status, sale.order_id, sale.customer_id) == (14_000_000, "draft", oid, w.customer["id"])
     assert "چک اول" in entry.description
     row = actions(w.db, "order", "order.deliver")[0]
     assert row.user_id == w.mgr.id and row.before["status"] == "ready" and row.after["status"] == "delivered"
-    assert row.after["delivered_amount"] == 14_000_000 and row.after["receipt_entry_id"] == entry.id
+    assert row.after["delivered_amount"] == 14_000_000 and row.after["receipt_entry_id"] == entry.id and row.after["sale_entry_id"] == sale.id
     assert len(actions(w.db, "product_move", "product_stock.delivery")) == 2
     assert w.db.get(Order, oid).delivered_at is not None
 
@@ -90,7 +93,8 @@ def test_deliver_rules_and_permissions(shop):
     # تحویل نسیه (بدون مبلغ) و بدون بدنه هم مجاز است
     r = w.client.post(f"{API}/orders/{oid}/deliver", headers=auth_headers(w.mgr))
     assert r.status_code == 200 and r.json()["received_amount"] == 0 and r.json()["balance"] == 14_000_000
-    assert w.db.scalar(select(func.count()).select_from(FinancialEntry)) == 0
+    assert w.db.scalar(select(func.count()).select_from(FinancialEntry).where(FinancialEntry.type == "receipt")) == 0   # دریافتی نیست
+    assert w.db.scalar(select(func.count()).select_from(FinancialEntry).where(FinancialEntry.type == "income")) == 1    # ولی فروش ثبت شد
     # تحویل دوباره
     r = deliver(w, oid)
     assert r.status_code == 409 and r.json()["code"] == "invalid_transition"

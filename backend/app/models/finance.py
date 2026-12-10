@@ -29,6 +29,10 @@ class FinancialEntry(CommonMixin, Base):
     customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id"), index=True)
     status: Mapped[str] = mapped_column(String(20), server_default="draft", index=True)
     approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    # سند معکوس: به سند اصلی اشاره می‌کند؛ اثرش در مانده‌ها منفی است (ابطال بدون حذف)
+    reversal_of_id: Mapped[int | None] = mapped_column(ForeignKey("financial_entries.id"), unique=True)
+    # سند اصلاح‌شده: سندِ جدیدی که جای سند ابطال‌شده می‌نشیند
+    replaces_id: Mapped[int | None] = mapped_column(ForeignKey("financial_entries.id"), unique=True)
 
 
 class AccountingPeriod(CommonMixin, Base):

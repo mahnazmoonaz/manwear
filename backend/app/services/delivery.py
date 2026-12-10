@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError
 from app.core.timeutil import local_today
 from app.models import FinancialEntry, User
-from app.services import audit, inventory, order_money
+from app.services import audit, finance, inventory, order_money
 from app.services import auth as auth_service
 from app.services import orders as orders_service
 
@@ -29,6 +29,21 @@ def _receipt(db: Session, actor: User, ip: str | None, order, amount: int, note:
     db.flush()
     audit.record(
         db, user_id=actor.id, action="finance.receipt_from_order", entity="financial_entry", entity_id=entry.id,
+        before=None, after=audit.snapshot(entry), ip=ip,
+    )
+    return entry
+
+
+def _sale(db: Session, actor: User, ip: str | None, order, amount: int) -> FinancialEntry:
+    """سند فروشِ همین تحویل (پیش‌نویس تا تأیید مالی): بدهکار شدن مشتری به‌اندازهٔ مبلغ تحویل‌شده."""
+    entry = FinancialEntry(
+        type="income", amount=amount, entry_date=local_today(), status="draft",
+        description=f"فروش سفارش شمارهٔ {order.id} (تحویل)", order_id=order.id, customer_id=order.customer_id, created_by=actor.id,
+    )
+    db.add(entry)
+    db.flush()
+    audit.record(
+        db, user_id=actor.id, action="finance.sale_from_delivery", entity="financial_entry", entity_id=entry.id,
         before=None, after=audit.snapshot(entry), ip=ip,
     )
     return entry
@@ -50,8 +65,10 @@ def deliver(db: Session, actor: User, ip: str | None, order_id: int, received: i
         raise AppError(422, "overpayment", f"مبلغ دریافتی ({received}) از مبلغ تحویل‌شده ({amount}) بیشتر است.")
     if received > 0:
         _require_entry_permission(db, actor)
+    finance.assert_period_open(db, local_today())  # سندهای مالی این تحویل در دورهٔ بسته ثبت نمی‌شوند
 
     before = orders_service.order_snapshot(db, order)
+    sale = _sale(db, actor, ip, order, amount)
     for line in lines:
         inventory.record_product_move(db, actor, ip, line["variant_id"], -line["qty"], "delivery", ref_type="order", ref_id=order.id)
     entry = _receipt(db, actor, ip, order, received, note) if received > 0 else None
@@ -60,7 +77,8 @@ def deliver(db: Session, actor: User, ip: str | None, order_id: int, received: i
     orders_service.finish_change(
         db, actor, ip, order, "order.deliver", before,
         {"delivered": [{k: line[k] for k in ("variant_id", "qty", "unit_price")} for line in lines],
-         "delivered_amount": amount, "received_amount": received, "receipt_entry_id": entry.id if entry else None},
+         "delivered_amount": amount, "received_amount": received, "sale_entry_id": sale.id,
+         "receipt_entry_id": entry.id if entry else None},
         commit=False,
     )
     db.commit()
@@ -75,6 +93,7 @@ def record_payment(db: Session, actor: User, ip: str | None, order_id: int, amou
     balance = order_money.delivered_amount(db, order_id) - order_money.received_amount(db, order_id)
     if amount > balance:
         raise AppError(422, "overpayment", f"مبلغ ({amount}) از مانده حساب این سفارش ({balance}) بیشتر است.")
+    finance.assert_period_open(db, local_today())
     _receipt(db, actor, ip, order, amount, note)
     db.commit()
     return orders_service.get_order(db, actor, order.id)

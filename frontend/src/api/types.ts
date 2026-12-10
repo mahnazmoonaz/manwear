@@ -277,3 +277,47 @@ export interface InventoryReport {
   summary: { materials_count: number; below_min_count: number; receipts_value: number };
   rows: { material_id: number; name: string; unit: string; opening: number; receipts: number; issues: number; returns: number; adjustments: number; closing: number; min_stock: number; below_min: boolean; receipts_value: number }[];
 }
+
+export type FinType = "income" | "expense" | "receipt" | "payment";
+export interface FinEntry {
+  id: number;
+  type: FinType;
+  amount: number;
+  entry_date: string;
+  entry_date_jalali: string;
+  description: string | null;
+  status: "draft" | "approved" | "void";
+  customer_id: number | null;
+  customer_name: string | null;
+  supplier_id: number | null;
+  supplier_name: string | null;
+  order_id: number | null;
+  approved_by: number | null;
+  approved_by_name: string | null;
+  reversal_of_id: number | null;
+  replaces_id: number | null;
+  is_effective: boolean;
+  created_at: string;
+  /** عملیات مجاز برای کاربر فعلی (سرور تعیین می‌کند) */
+  actions: ("edit" | "approve" | "void" | "amend")[];
+}
+export interface FinAccountRow {
+  party_id: number;
+  name: string;
+  is_active: boolean;
+  debit: number;
+  credit: number;
+  balance: number;
+  state: "debtor" | "creditor" | "settled";
+}
+export interface Statement {
+  party: { id: number; name: string; kind: "customer" | "supplier" };
+  debit: number;
+  credit: number;
+  balance: number;
+  state: "debtor" | "creditor" | "settled";
+  items: { id: number; type: FinType; amount: number; signed_effect: number; entry_date: string; entry_date_jalali: string; description: string | null; status: string; order_id: number | null; reversal_of_id: number | null; running_balance: number }[];
+  total: number;
+  limit: number;
+  offset: number;
+}

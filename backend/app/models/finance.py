@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, Numeric, String, Text, text
+from sqlalchemy import JSON, CheckConstraint, Date, ForeignKey, Index, Integer, Numeric, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CommonMixin, Rial, in_values
@@ -10,6 +10,7 @@ ENTRY_TYPES = ("income", "expense", "payment", "receipt")
 ENTRY_STATUSES = ("draft", "approved", "void")
 PERIOD_STATUSES = ("open", "closed")
 COST_PARAM_KINDS = ("labor_rate", "overhead_percent")
+OVERHEAD_BASES = ("labor", "materials")
 
 
 class FinancialEntry(CommonMixin, Base):
@@ -54,8 +55,9 @@ class CostParam(CommonMixin, Base):
     __table_args__ = (
         in_values("kind", COST_PARAM_KINDS, "kind_valid"),
         CheckConstraint(
-            "(kind = 'labor_rate' AND step_id IS NOT NULL AND amount IS NOT NULL AND amount >= 0)"
-            " OR (kind = 'overhead_percent' AND step_id IS NULL AND percent IS NOT NULL AND percent >= 0)",
+            "(kind = 'labor_rate' AND step_id IS NOT NULL AND amount IS NOT NULL AND amount >= 0 AND base IS NULL)"
+            " OR (kind = 'overhead_percent' AND step_id IS NULL AND percent IS NOT NULL AND percent >= 0"
+            " AND base IN ('labor', 'materials'))",
             name="shape_valid",
         ),
         Index("uq_cost_params_kind_step", "kind", "step_id", unique=True),
@@ -70,3 +72,20 @@ class CostParam(CommonMixin, Base):
     step_id: Mapped[int | None] = mapped_column(ForeignKey("production_steps.id"))
     amount: Mapped[int | None] = mapped_column(Rial)
     percent: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    # مبنای سربار: درصد از دستمزد (labor) یا از مواد (materials)؛ فقط برای ردیف سربار
+    base: Mapped[str | None] = mapped_column(String(10))
+
+
+class OrderCost(CommonMixin, Base):
+    """بهای تمام‌شدهٔ ثابت‌شدهٔ یک سفارش در لحظهٔ تحویل (با تغییر نرخ‌ها بعداً عوض نمی‌شود)."""
+
+    __tablename__ = "order_costs"
+
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), unique=True)
+    materials_cost: Mapped[int] = mapped_column(Rial)
+    labor_cost: Mapped[int] = mapped_column(Rial)
+    overhead_cost: Mapped[int] = mapped_column(Rial)
+    total_cost: Mapped[int] = mapped_column(Rial)
+    delivered_qty: Mapped[int] = mapped_column(Integer)
+    unit_cost: Mapped[int | None] = mapped_column(Rial)
+    details: Mapped[dict] = mapped_column(JSON)

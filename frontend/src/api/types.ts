@@ -321,3 +321,36 @@ export interface Statement {
   limit: number;
   offset: number;
 }
+
+export interface CostParams {
+  labor_rates: { step_code: string; step_name: string; amount: number | null }[];
+  overhead: { percent: number; base: "labor" | "materials" } | null;
+}
+export interface CostReport {
+  order_id: number;
+  frozen: boolean;
+  frozen_at: string | null;
+  provisional: boolean;
+  materials: { material_id: number; name: string; unit: string; qty: number; avg_cost: number | null; amount: number }[];
+  labor: { step_code: string; name: string; rate: number | null; qty: number; amount: number }[];
+  overhead: { percent: number | null; base: "labor" | "materials" | null; amount: number };
+  materials_cost: number;
+  labor_cost: number;
+  overhead_cost: number;
+  total_cost: number;
+  qty: number;
+  unit_cost: number | null;
+  warnings: { code: string; message: string }[];
+}
+export interface CostRow {
+  order_id: number;
+  customer_name: string;
+  delivered_at: string | null;
+  delivered_qty: number;
+  materials_cost: number;
+  labor_cost: number;
+  overhead_cost: number;
+  total_cost: number;
+  unit_cost: number | null;
+  has_warnings: boolean;
+}

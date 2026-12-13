@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "../api/client";
-import type { FinAccountRow, FinEntry } from "../api/types";
+import type { CostRow, FinAccountRow, FinEntry } from "../api/types";
 import { useServerList } from "../api/useServerList";
 import { useCan } from "../auth/AuthContext";
 import { Button } from "../components/Button";
+import { CostParamsCard } from "../components/CostParamsCard";
+import { CostReportDialog } from "../components/CostReportDialog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataTable, type Column } from "../components/DataTable";
 import { FinanceEntryDialog, type EntryMode } from "../components/FinanceEntryDialog";
@@ -15,7 +17,7 @@ import { toFaDigits } from "../i18n/digits";
 import { effectText, FIN_STATUS_LABELS, FIN_TYPE_LABELS, STATE_LABELS } from "../i18n/finance";
 import { formatRial } from "../i18n/format";
 
-type Tab = "entries" | "customer" | "supplier";
+type Tab = "entries" | "customer" | "supplier" | "cost";
 
 function EntriesTab() {
   const [type, setType] = useState("");
@@ -156,9 +158,48 @@ function AccountsTab({ party }: { party: "customer" | "supplier" }) {
   );
 }
 
+function CostsTab() {
+  const list = useServerList<CostRow>("/costing/orders");
+  const [open, setOpen] = useState<number | null>(null);
+  const [orderNo, setOrderNo] = useState("");
+  const columns: Column<CostRow>[] = [
+    { key: "order_id", header: "سفارش", render: (r) => <Link className="link" to={`/orders/${r.order_id}`}>{toFaDigits(r.order_id)}</Link> },
+    { key: "customer_name", header: "مشتری" },
+    { key: "delivered_qty", header: "تعداد تحویلی", render: (r) => toFaDigits(r.delivered_qty) },
+    { key: "total_cost", header: "بهای تمام‌شده", render: (r) => formatRial(r.total_cost) },
+    { key: "unit_cost", header: "بهای هر واحد", render: (r) => (r.unit_cost === null ? "—" : formatRial(r.unit_cost)) },
+    { key: "warn", header: "هشدار", render: (r) => (r.has_warnings ? <span className="badge off">نرخ ناقص</span> : "—") },
+    { key: "actions", header: "عملیات", render: (r) => <Button onClick={() => setOpen(r.order_id)}>گزارش</Button> },
+  ];
+  return (
+    <>
+      <CostParamsCard />
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="cost-order">شمارهٔ سفارش (گزارش موقت یا ثابت‌شده)</label>
+            <input id="cost-order" className="input num" inputMode="numeric" value={orderNo} onChange={(e) => setOrderNo(e.target.value)} />
+          </div>
+          <div style={{ alignSelf: "end" }}>
+            <Button disabled={!/^[0-9۰-۹]+$/.test(orderNo.trim())} onClick={() => setOpen(Number(orderNo.trim().replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))))}>نمایش گزارش</Button>
+          </div>
+        </div>
+      </div>
+      <h2>سفارش‌های تحویل‌شده</h2>
+      {list.error && <div className="form-error page-error" role="alert">{list.error}</div>}
+      <DataTable
+        columns={columns} rows={list.rows} rowKey={(r) => r.order_id} loading={list.loading} searchable={false}
+        emptyText="هنوز سفارشی تحویل نشده است؛ بهای هر سفارش در لحظهٔ تحویل ثابت می‌شود."
+        server={{ total: list.total, page: list.page, pageSize: list.pageSize, onPageChange: list.setPage, onSearch: () => {} }}
+      />
+      {open !== null && <CostReportDialog key={open} orderId={open} onClose={() => { setOpen(null); list.reload(); }} />}
+    </>
+  );
+}
+
 export function FinancePage() {
   const [tab, setTab] = useState<Tab>("entries");
-  const tabs: [Tab, string][] = [["entries", "اسناد مالی"], ["customer", "حساب مشتریان"], ["supplier", "حساب تأمین‌کنندگان"]];
+  const tabs: [Tab, string][] = [["entries", "اسناد مالی"], ["customer", "حساب مشتریان"], ["supplier", "حساب تأمین‌کنندگان"], ["cost", "بهای تمام‌شده"]];
   return (
     <>
       <div className="page-head">
@@ -169,7 +210,7 @@ export function FinancePage() {
           ))}
         </div>
       </div>
-      {tab === "entries" ? <EntriesTab /> : <AccountsTab key={tab} party={tab} />}
+      {tab === "entries" ? <EntriesTab /> : tab === "cost" ? <CostsTab /> : <AccountsTab key={tab} party={tab} />}
     </>
   );
 }

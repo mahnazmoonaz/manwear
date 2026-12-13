@@ -57,6 +57,7 @@ PERMISSIONS: dict[str, str] = {
     "finance.pay": "ثبت پرداخت",
     "finance.amend": "اصلاح سند مالی",
     "finance.close_period": "بستن دوره حسابداری",
+    "costing:edit": "ویرایش پارامترهای بهای تمام‌شده",
     "marketing.send": "تأیید محتوای تبلیغاتی و ارسال پیام",
     "sensitive.void": "ابطال سند",
     "sensitive.stock_adjust": "تغییر دستی موجودی",

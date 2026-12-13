@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError
 from app.core.timeutil import local_today
 from app.models import FinancialEntry, User
-from app.services import audit, finance, inventory, order_money
+from app.services import audit, costing, finance, inventory, order_money
 from app.services import auth as auth_service
 from app.services import orders as orders_service
 
@@ -74,6 +74,8 @@ def deliver(db: Session, actor: User, ip: str | None, order_id: int, received: i
     entry = _receipt(db, actor, ip, order, received, note) if received > 0 else None
     order.status = "delivered"
     order.delivered_at = datetime.now(timezone.utc)
+    db.flush()
+    costing.freeze(db, actor, ip, order.id)  # بهای تمام‌شده در لحظهٔ تحویل ثابت می‌شود
     orders_service.finish_change(
         db, actor, ip, order, "order.deliver", before,
         {"delivered": [{k: line[k] for k in ("variant_id", "qty", "unit_price")} for line in lines],

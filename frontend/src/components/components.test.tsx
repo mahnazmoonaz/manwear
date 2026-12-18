@@ -17,7 +17,7 @@ describe("منوی نقش‌ها", () => {
     expect(paths).not.toContain("/suppliers");
   });
   it("admin همه منوها را می‌بیند", () => {
-    expect(menuForRole("admin").length).toBe(15);
+    expect(menuForRole("admin").length).toBe(16);
   });
 });
 

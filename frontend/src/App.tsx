@@ -1,3 +1,4 @@
+import { ManagementDashboardPage } from "./pages/ManagementDashboardPage";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import { MENU, menuForRole } from "./auth/menu";
@@ -21,7 +22,7 @@ import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import type { ReactNode } from "react";
 
-const IMPLEMENTED = new Set(["/customers", "/suppliers", "/materials", "/products", "/orders", "/inventory", "/purchasing", "/production", "/dashboard", "/reports", "/finance"]);
+const IMPLEMENTED = new Set(["/customers", "/suppliers", "/materials", "/products", "/orders", "/inventory", "/purchasing", "/production", "/dashboard", "/reports", "/finance", "/management"]);
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -47,6 +48,7 @@ function Home() {
 export function App() {
   return (
     <Routes>
+      <Route path="/management" element={<RoleRoute path="/management"><ManagementDashboardPage /></RoleRoute>} />
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<Home />} />
@@ -75,3 +77,4 @@ export function App() {
     </Routes>
   );
 }
+

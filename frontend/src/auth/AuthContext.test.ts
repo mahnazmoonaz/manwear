@@ -7,7 +7,7 @@ describe("نگاشت پاسخ /auth/me", () => {
     const u = normalizeUser(raw);
     expect(u.role).toBe("admin");
     expect(u.permissions).toContain("audit:read");
-    expect(menuForRole(u.role)).toHaveLength(15);
+    expect(menuForRole(u.role)).toHaveLength(16);
   });
   it("اگر role آمد هم کار می‌کند", () => {
     expect(normalizeUser({ id: 2, username: "a", role: "sales" }).role).toBe("sales");

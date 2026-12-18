@@ -9,6 +9,7 @@ export interface MenuItem {
 // فقط برای نمایش منو. مجوز واقعی همیشه در سرور بررسی می‌شود.
 export const MENU: MenuItem[] = [
   { path: "/dashboard", label: "داشبورد", roles: ["admin", "manager"] },
+  { path: "/management", label: "داشبورد گرافیکی (نمایشی)", roles: ["admin", "manager"] },
   { path: "/customers", label: "مشتریان", roles: ["admin", "manager", "sales", "accountant"] },
   { path: "/suppliers", label: "تأمین‌کنندگان", roles: ["admin", "manager", "warehouse", "accountant"] },
   { path: "/orders", label: "سفارش‌ها", roles: ["admin", "manager", "sales", "warehouse", "production", "quality", "accountant"] },

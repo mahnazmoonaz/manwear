@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { menuForRole } from "../auth/menu";
 import { ROLE_LABELS } from "../i18n/fa";
 import { Button } from "./Button";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function Layout() {
   const { user, logout } = useAuth();
@@ -35,6 +36,7 @@ export function Layout() {
             ☰
           </Button>
           <div className="spacer" />
+          <ThemeToggle />
           <div className="who">
             {user?.full_name || user?.username}
             <small>{user ? ROLE_LABELS[user.role] : ""}</small>

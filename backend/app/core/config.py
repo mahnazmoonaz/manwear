@@ -14,9 +14,39 @@ class Settings(BaseSettings):
     ai_model: str = "deepseek-chat"
     ai_daily_summary_time: str = "07:00"
     tz: str = "Asia/Tehran"
+    # production: docs غیرفعال و کلید/رمز پیش‌فرض ممنوع
+    app_env: str = "development"
+    # فهرست origin های مجاز (با کاما). خالی = فقط همان origin (از طریق nginx)؛ CORS فعال نمی‌شود
+    cors_origins: str = ""
+    # فقط وقتی API پشت nginx خودمان است true شود (IP واقعی از X-Real-IP خوانده می‌شود)
+    trust_proxy: bool = False
+    # محدودیت ورود ناموفق در بازهٔ login_window_seconds
+    login_max_attempts_user: int = 5
+    login_max_attempts_ip: int = 20
+    login_window_seconds: int = 900
     # فقط برای seed اولیه؛ هرگز در کد نوشته نمی‌شود
     admin_username: str = ""
     admin_password: str = ""
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() == "production"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.cors_origins.split(",") if o.strip()]
+
+    def check_production_secrets(self) -> None:
+        """در production با کلید/رمز پیش‌فرض یا ضعیف راه نمی‌افتد."""
+        problems = []
+        if self.jwt_secret == "CHANGE_ME" or len(self.jwt_secret) < 32:
+            problems.append("JWT_SECRET باید مقدار تصادفی حداقل ۳۲ نویسه‌ای باشد")
+        if "CHANGE_ME" in self.database_url:
+            problems.append("رمز دیتابیس در DATABASE_URL هنوز CHANGE_ME است")
+        if "*" in self.cors_origin_list:
+            problems.append("CORS_ORIGINS نباید * باشد")
+        if problems:
+            raise RuntimeError("تنظیمات ناامن برای production: " + "؛ ".join(problems))
 
 
 settings = Settings()

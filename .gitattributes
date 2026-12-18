@@ -1,0 +1,4 @@
+# اسکریپت‌های شل و فایل‌های nginx همیشه با LF (روی ویندوز CRLF روی سرور لینوکس خطا می‌دهد)
+*.sh text eol=lf
+nginx/*.conf text eol=lf
+docker-compose*.yml text eol=lf

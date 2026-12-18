@@ -4,6 +4,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.db import SessionLocal
 from app.core.errors import AppError
 from app.models import User
@@ -30,4 +31,9 @@ def get_current_user(
 
 
 def client_ip(request: Request) -> str | None:
+    """IP کلاینت. فقط وقتی TRUST_PROXY روشن است از X-Real-IP (که nginx خودمان می‌گذارد) خوانده می‌شود."""
+    if settings.trust_proxy:
+        real = request.headers.get("x-real-ip", "").strip()
+        if real:
+            return real[:64]
     return request.client.host if request.client else None

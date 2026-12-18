@@ -1,7 +1,11 @@
+import math
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import security
+from app.core.config import settings
+from app.core.ratelimit import login_limiter
 from app.core.errors import AppError
 from app.models import Permission, Role, RolePermission, User
 
@@ -16,12 +20,26 @@ def _tokens(user_id: int) -> dict:
     }
 
 
-def login(db: Session, username: str, password: str) -> dict:
-    user = db.scalar(select(User).where(User.username == username.strip()))
+def login(db: Session, username: str, password: str, ip: str | None = None) -> dict:
+    name = username.strip()
+    user_key, ip_key = f"user:{name.lower()}", f"ip:{ip or 'unknown'}"
+    wait = login_limiter.retry_after(
+        [(user_key, settings.login_max_attempts_user), (ip_key, settings.login_max_attempts_ip)],
+        settings.login_window_seconds,
+    )
+    if wait:
+        minutes = max(1, math.ceil(wait / 60))
+        raise AppError(
+            429, "too_many_attempts", f"تعداد تلاش‌های ناموفق زیاد است. {minutes} دقیقه دیگر دوباره تلاش کنید.",
+            {"Retry-After": str(wait)},
+        )
+    user = db.scalar(select(User).where(User.username == name))
     # حتی اگر کاربر وجود نداشته باشد، یک هش بررسی می‌شود تا زمان پاسخ فرقی نکند
     ok = security.verify_password(password, user.password_hash if user else security.DUMMY_HASH)
     if user is None or not ok:
+        login_limiter.record_failure([user_key, ip_key])
         raise AppError(401, "invalid_credentials", "نام کاربری یا رمز عبور اشتباه است.")
+    login_limiter.clear(user_key)
     if not user.is_active:
         raise AppError(403, "account_disabled", "حساب کاربری غیرفعال است.")
     return _tokens(user.id)

@@ -380,3 +380,11 @@ export interface AuditEntry {
   id: number; user_id: number | null; at: string; action: string; entity: string; entity_id: number | null;
   before: Record<string, unknown> | null; after: Record<string, unknown> | null; result: string; ip: string | null;
 }
+
+// ---------- ورود CSV ----------
+export interface ImportRowMessage { row: number; message: string }
+export interface ImportResult {
+  kind: string; dry_run: boolean; applied: boolean; total_rows: number; created: number; skipped: number;
+  errors: ImportRowMessage[]; skipped_rows: ImportRowMessage[];
+}
+export interface ImportTemplate { kind: string; csv: string; columns: { name: string; required: boolean; hint: string }[] }

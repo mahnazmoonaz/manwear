@@ -18,7 +18,7 @@ services:
   api:
     build: ./backend
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"   # فقط روی خود ماشین؛ از بیرون فقط از طریق nginx
     restart: unless-stopped
     env_file: .env
     depends_on:

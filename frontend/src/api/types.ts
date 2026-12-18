@@ -371,3 +371,12 @@ export interface SalesAnalysis {
   leads_by_source: { key: string; count: number }[];
   lead_conversion_rate: number | null;
 }
+
+// ---------- کاربران، نقش‌ها، ممیزی ----------
+export interface UserRow { id: number; username: string; full_name: string | null; role_id: number; role_name: string; is_active: boolean; created_at: string }
+export interface RoleRow { id: number; name: string; description: string | null; permissions: string[]; is_system: boolean }
+export interface PermissionRow { code: string; description: string | null }
+export interface AuditEntry {
+  id: number; user_id: number | null; at: string; action: string; entity: string; entity_id: number | null;
+  before: Record<string, unknown> | null; after: Record<string, unknown> | null; result: string; ip: string | null;
+}

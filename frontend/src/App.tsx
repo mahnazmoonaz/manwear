@@ -1,4 +1,3 @@
-import { ManagementDashboardPage } from "./pages/ManagementDashboardPage";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import { MENU, menuForRole } from "./auth/menu";
@@ -12,6 +11,7 @@ import { MaterialsPage } from "./pages/MaterialsPage";
 import { OrderDetailPage } from "./pages/OrderDetailPage";
 import { OrderFormPage } from "./pages/OrderFormPage";
 import { OrdersPage } from "./pages/OrdersPage";
+import { MarketingPage } from "./pages/MarketingPage";
 import { PartiesPage } from "./pages/PartiesPage";
 import { ProductionPage } from "./pages/ProductionPage";
 import { RunPage } from "./pages/RunPage";
@@ -22,7 +22,7 @@ import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import type { ReactNode } from "react";
 
-const IMPLEMENTED = new Set(["/customers", "/suppliers", "/materials", "/products", "/orders", "/inventory", "/purchasing", "/production", "/dashboard", "/reports", "/finance", "/management"]);
+const IMPLEMENTED = new Set(["/customers", "/suppliers", "/materials", "/products", "/orders", "/inventory", "/purchasing", "/production", "/dashboard", "/reports", "/finance", "/marketing"]);
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -48,7 +48,6 @@ function Home() {
 export function App() {
   return (
     <Routes>
-      <Route path="/management" element={<RoleRoute path="/management"><ManagementDashboardPage /></RoleRoute>} />
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<Home />} />
@@ -63,6 +62,7 @@ export function App() {
         <Route path="/dashboard" element={<RoleRoute path="/dashboard"><DashboardPage /></RoleRoute>} />
         <Route path="/reports" element={<RoleRoute path="/reports"><ReportsPage /></RoleRoute>} />
         <Route path="/finance" element={<RoleRoute path="/finance"><FinancePage /></RoleRoute>} />
+        <Route path="/marketing" element={<RoleRoute path="/marketing"><MarketingPage /></RoleRoute>} />
         <Route path="/orders" element={<RoleRoute path="/orders"><OrdersPage /></RoleRoute>} />
         <Route path="/orders/new" element={<RoleRoute path="/orders"><OrderFormPage /></RoleRoute>} />
         <Route path="/orders/:id" element={<RoleRoute path="/orders"><OrderDetailPage /></RoleRoute>} />
@@ -77,4 +77,3 @@ export function App() {
     </Routes>
   );
 }
-

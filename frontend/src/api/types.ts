@@ -354,3 +354,20 @@ export interface CostRow {
   unit_cost: number | null;
   has_warnings: boolean;
 }
+
+// ---------- بازاریابی ----------
+export interface Lead { id: number; contact: string; source: string | null; status: string; created_at: string }
+export interface QuoteRow { id: number; lead_id: number | null; customer_id: number | null; party_name: string; total: number; status: string; created_at: string }
+export interface QuoteItemOut { id: number; variant_id: number; product_name: string; sku: string; size: string; color: string; qty: number; unit_price: number; line_total: number }
+export interface QuoteDetail extends QuoteRow { items: QuoteItemOut[]; actions: string[] }
+export interface Campaign { id: number; content: string; status: string; approved_by: number | null; created_at: string }
+export interface SalesAnalysis {
+  date_from: string;
+  date_to: string;
+  top_products: { product_name: string; qty: number; amount: number }[];
+  repeat_customers: { customer_id: number; customer_name: string; orders_count: number; amount: number }[];
+  leads_total: number;
+  leads_by_status: { key: string; count: number }[];
+  leads_by_source: { key: string; count: number }[];
+  lead_conversion_rate: number | null;
+}

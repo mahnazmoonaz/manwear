@@ -274,6 +274,13 @@ def change_status(db: Session, actor: User, ip: str | None, order_id: int, to: s
 # ---------- عملیات ----------
 
 def create_order(db: Session, actor: User, ip: str | None, data: dict) -> dict:
+    order = create_order_record(db, actor, ip, data)
+    db.commit()
+    return get_order(db, actor, order.id)
+
+
+def create_order_record(db: Session, actor: User, ip: str | None, data: dict) -> Order:
+    """ساخت سفارش و ممیزی بدون commit؛ برای عملیاتی که باید در همان تراکنش ادامه دهند (مثل تبدیل پیش‌فاکتور)."""
     _check_customer(db, data["customer_id"])
     _check_due_date(data["due_date"])
     _check_items(db, data["items"])
@@ -287,8 +294,7 @@ def create_order(db: Session, actor: User, ip: str | None, data: dict) -> dict:
         db, user_id=actor.id, action="order.create", entity="order", entity_id=order.id,
         before=None, after=_snapshot(db, order), ip=ip,
     )
-    db.commit()
-    return get_order(db, actor, order.id)
+    return order
 
 
 def update_order(db: Session, actor: User, ip: str | None, order_id: int, changes: dict) -> dict:

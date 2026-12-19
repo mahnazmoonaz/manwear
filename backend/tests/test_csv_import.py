@@ -143,3 +143,55 @@ def test_permissions_per_kind_and_template(env):
     assert t["columns"][0]["required"] is True and t["columns"][2]["required"] is False
     assert env.client.get(f"{API}/bom/template", headers=auth_headers(env.wh)).status_code == 403
     assert env.client.get(f"{API}/materials/template").status_code == 401
+
+
+OPENING = "material_name,qty,unit_cost\nپارچه فاستونی,۱۲۰.5,850000\nآستر,40,120000\n"
+
+
+def test_opening_stock_creates_receipts_with_cost_and_audit(env):
+    from app.models import MaterialMove
+    from app.services import inventory
+
+    post(env, "materials", MATERIALS, dry=False)
+    r = post(env, "opening_stock", OPENING, dry=False, user=env.wh)
+    assert r.status_code == 200 and r.json()["created"] == 2 and r.json()["applied"] is True, r.text
+    cloth = env.db.scalar(select(Material).where(Material.name == "پارچه فاستونی"))
+    assert inventory.stock_of(env.db, cloth.id) == Decimal("120.5")
+    move = env.db.scalar(select(MaterialMove).where(MaterialMove.material_id == cloth.id))
+    assert (move.type, move.ref_type, move.unit_cost, move.created_by) == ("receipt", "opening_balance", 850000, env.wh.id)
+    actions = [a.action for a in env.db.scalars(select(AuditLog).order_by(AuditLog.id))]
+    assert actions.count("stock.receipt") == 2 and actions[-1] == "import.run"
+
+
+def test_opening_stock_is_not_double_counted_on_rerun_or_when_moves_exist(env):
+    from app.services import inventory
+
+    post(env, "materials", MATERIALS, dry=False)
+    post(env, "opening_stock", OPENING, dry=False)
+    again = post(env, "opening_stock", OPENING, dry=False).json()
+    assert again["created"] == 0 and again["skipped"] == 2 and again["applied"] is False
+    assert "حرکت انبار" in again["skipped_rows"][0]["message"]
+    cloth = env.db.scalar(select(Material).where(Material.name == "پارچه فاستونی"))
+    assert inventory.stock_of(env.db, cloth.id) == Decimal("120.5")
+
+
+def test_opening_stock_validation_and_all_or_nothing(env):
+    from app.models import MaterialMove
+
+    post(env, "materials", MATERIALS, dry=False)
+    bad = (
+        "material_name,qty,unit_cost\nآستر,10,5000\nنامعلوم,1,1000\nدکمه,0,100\nدکمه,5,0\nدکمه,5,12.5\n"
+        "پارچه فاستونی,3,100\nپارچه فاستونی,4,100\n"
+    )
+    r = post(env, "opening_stock", bad, dry=False).json()
+    assert {e["row"] for e in r["errors"]} == {3, 4, 5, 6, 8}
+    assert r["applied"] is False and count(env, MaterialMove) == 0
+
+
+def test_opening_stock_permission_and_inactive_material(env):
+    post(env, "materials", MATERIALS, dry=False)
+    assert post(env, "opening_stock", OPENING, user=env.sales).status_code == 403
+    env.db.scalar(select(Material).where(Material.name == "دکمه")).is_active = False
+    env.db.flush()
+    errs = post(env, "opening_stock", "material_name,qty,unit_cost\nدکمه,5,100\n").json()["errors"]
+    assert "غیرفعال" in errs[0]["message"]

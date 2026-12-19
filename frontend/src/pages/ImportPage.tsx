@@ -11,6 +11,7 @@ const KINDS: { key: string; label: string }[] = [
   { key: "materials", label: "۱) مواد اولیه" },
   { key: "products", label: "۲) محصولات و انواع (سایز/رنگ/sku)" },
   { key: "bom", label: "۳) BOM (مصرف مواد هر محصول)" },
+  { key: "opening_stock", label: "۴) موجودی اول دوره مواد (بعد از مواد اولیه)" },
   { key: "customers", label: "مشتریان" },
   { key: "suppliers", label: "تأمین‌کنندگان" },
 ];
@@ -91,7 +92,7 @@ export function ImportPage() {
             {KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
           </select>
         </div>
-        <p className="muted">ترتیب درست: اول مواد اولیه، بعد محصولات، بعد BOM. ردیفی که از قبل ثبت شده باشد رد می‌شود و تغییر نمی‌کند.</p>
+        <p className="muted">ترتیب درست: اول مواد اولیه، بعد محصولات، بعد BOM، و موجودی اول دوره فقط یک‌بار بعد از ثبت مواد. ردیفی که از قبل ثبت شده باشد رد می‌شود و تغییر نمی‌کند.</p>
         {template && (
           <>
             <h2>ستون‌های فایل</h2>

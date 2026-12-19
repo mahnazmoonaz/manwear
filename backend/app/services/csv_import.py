@@ -9,18 +9,19 @@
 import csv
 import io
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import _VALIDATION_MESSAGES, AppError
 from app.core.text import normalize_digits
-from app.models import BomItem, Customer, Material, Product, ProductVariant, Supplier, User
+from app.models import BomItem, Customer, Material, MaterialMove, Product, ProductVariant, Supplier, User
 from app.schemas.catalog import (
     Color, LongText, MaterialCreate, Name, PartyCreate, QtyPerUnit, Size, Sku, WastePercent,
 )
-from app.services import audit
+from app.services import audit, inventory
 
 MAX_ROWS = 2000
 MAX_BYTES = 1_000_000
@@ -45,6 +46,11 @@ COLUMNS: dict[str, list[tuple[str, bool, str, tuple[str, ...]]]] = {
         ("qty_per_unit", True, "مصرف ماده برای هر یک واحد محصول (بزرگ‌تر از صفر)", ("مصرف هر واحد", "مقدار")),
         ("waste_percent", False, "درصد ضایعات ۰ تا ۱۰۰ (پیش‌فرض ۰)", ("درصد ضایعات", "ضایعات")),
     ],
+    "opening_stock": [
+        ("material_name", True, "نام ماده (باید قبلاً ثبت شده باشد)", ("نام ماده", "ماده")),
+        ("qty", True, "موجودی فعلی در انبار (بزرگ‌تر از صفر)", ("مقدار", "موجودی")),
+        ("unit_cost", True, "قیمت هر واحد به ریال (عدد صحیح)؛ برای میانگین موزون بهای مواد", ("قیمت واحد", "قیمت هر واحد")),
+    ],
     "customers": [
         ("name", True, "نام مشتری", ("نام",)),
         ("phone", False, "تلفن", ("تلفن", "موبایل")),
@@ -58,9 +64,10 @@ COLUMNS: dict[str, list[tuple[str, bool, str, tuple[str, ...]]]] = {
 }
 KIND_PERMISSION = {
     "materials": "material:write", "products": "product:write", "bom": "product:write",
-    "customers": "customer:write", "suppliers": "supplier:write",
+    "customers": "customer:write", "suppliers": "supplier:write", "opening_stock": "stock:receipt",
 }
-_NUMERIC = {"min_stock", "qty_per_unit", "waste_percent", "sku", "phone", "size"}
+_NUMERIC = {"min_stock", "qty_per_unit", "waste_percent", "sku", "phone", "size", "qty", "unit_cost"}
+OPENING_REF = "opening_balance"
 
 
 def template_csv(kind: str) -> str:
@@ -286,8 +293,41 @@ def _bom(db, rows, w, rep):
             rep.error(row, str(e))
 
 
+class _OpeningRow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    qty: Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=3)]
+    unit_cost: Annotated[int, Field(gt=0, le=10**13)]
+
+
+def _opening_stock(db, rows, w, rep):
+    """موجودی اول دوره = یک رسید با ref_type=opening_balance. فقط برای مواد بدون هیچ حرکتی (جلوگیری از دوبار شمردن)."""
+    materials = {_key(m.name): m for m in db.scalars(select(Material))}
+    has_moves = set(db.scalars(select(MaterialMove.material_id).distinct()))
+    seen: dict[int, int] = {}
+    for row, data in rows:
+        try:
+            material = materials.get(_key(data.get("material_name", "")))
+            if material is None:
+                raise _Err(f"ماده «{data.get('material_name', '')}» پیدا نشد (اول مواد اولیه را وارد کنید).")
+            if not material.is_active:
+                raise _Err(f"ماده «{material.name}» غیرفعال است.")
+            ok = _validate(_OpeningRow, {"qty": data.get("qty", ""), "unit_cost": data.get("unit_cost", "")})
+            if material.id in seen:
+                raise _Err(f"این ماده قبلاً در ردیف {seen[material.id]} آمده است.")
+            seen[material.id] = row
+            if material.id in has_moves:
+                rep.skipped += 1
+                rep.skipped_rows.append({"row": row, "message": f"برای «{material.name}» قبلاً حرکت انبار ثبت شده؛ موجودی اول دوره فقط برای مواد بدون حرکت است."})
+                continue
+            if w.enabled:
+                inventory.receipt(w.db, w.actor, w.ip, material.id, ok.qty, ok.unit_cost, ref_type=OPENING_REF, commit=False)
+            rep.created += 1
+        except _Err as e:
+            rep.error(row, str(e))
+
+
 _RUNNERS = {
-    "materials": _materials, "products": _products, "bom": _bom,
+    "materials": _materials, "products": _products, "bom": _bom, "opening_stock": _opening_stock,
     "customers": _parties(Customer, "customer"), "suppliers": _parties(Supplier, "supplier"),
 }
 

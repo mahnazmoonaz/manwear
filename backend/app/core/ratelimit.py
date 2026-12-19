@@ -51,3 +51,7 @@ class LoginLimiter:
 
 
 login_limiter = LoginLimiter()
+
+
+# سقف تعداد پرسش به دستیار برای هر کاربر در ساعت (کنترل هزینه)؛ از همان پنجرهٔ لغزان استفاده می‌کند
+ask_limiter = LoginLimiter()

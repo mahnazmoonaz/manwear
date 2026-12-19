@@ -1,0 +1,2 @@
+AI_ENABLED=true
+AI_API_KEY=کلید-خودت

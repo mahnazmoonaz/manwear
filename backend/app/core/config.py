@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = "deepseek-chat"
     ai_daily_summary_time: str = "07:00"
+    ai_max_asks_per_hour: int = 30
     tz: str = "Asia/Tehran"
     # production: docs غیرفعال و کلید/رمز پیش‌فرض ممنوع
     app_env: str = "development"

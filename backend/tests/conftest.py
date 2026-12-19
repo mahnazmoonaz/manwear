@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.core import security
 from app.core.config import settings
 from app.core.deps import get_db
-from app.core.ratelimit import login_limiter
+from app.core.ratelimit import ask_limiter, login_limiter
 from app.main import app
 from app.models import Role, User
 from app.services import seed
@@ -31,8 +31,10 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 @pytest.fixture(autouse=True)
 def _reset_login_limiter():
     login_limiter.reset()
+    ask_limiter.reset()
     yield
     login_limiter.reset()
+    ask_limiter.reset()
 
 
 def _server_url():

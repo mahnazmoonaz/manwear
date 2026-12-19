@@ -8,8 +8,9 @@ export interface SeriesPoint {
 }
 
 export type OrderStatus =
-  | "pending_approval" | "approved" | "waiting_purchase" | "materials_allocated"
-  | "in_production" | "qc" | "ready" | "delivered" | "closed" | "cancelled";
+  | "draft" | "pending_approval" | "approved" | "materials_check" | "waiting_purchase"
+  | "materials_allocated" | "in_production" | "qc" | "rework" | "ready" | "delivered"
+  | "closed" | "cancelled";
 
 export interface OrderRow {
   id: number;

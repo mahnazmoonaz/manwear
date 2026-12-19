@@ -366,7 +366,13 @@ def test_client_never_leaks_key_and_sends_tools(monkeypatch):
 # ---------- زمان‌بند ----------
 
 def test_scheduler_only_exists_when_ai_enabled_with_key():
-    assert build_none(Settings(ai_enabled=False, ai_api_key="k")) and build_none(Settings(ai_enabled=True, ai_api_key=""))
+    assert build_none(Settings(ai_enabled=False, ai_api_key="k"))
+    nokey = jobs.build_scheduler(Settings(ai_enabled=True, ai_api_key=""))     # تحلیل آماری بی‌کلید هم اجرا می‌شود، خلاصه نه
+    nokey.start(paused=True)
+    try:
+        assert nokey.get_job("daily_analyses") and nokey.get_job("daily_summary") is None
+    finally:
+        nokey.shutdown(wait=False)
     sched = jobs.build_scheduler(Settings(ai_enabled=True, ai_api_key="k", ai_daily_summary_time="06:45"))
     trigger = str(sched.get_job("daily_summary").trigger) if sched.get_job("daily_summary") else None
     sched.start(paused=True)
@@ -422,3 +428,36 @@ def test_daily_summary_needs_a_manager_or_admin(env):
     env.db.flush()
     assert jobs.pick_summary_user(env.db) is None
     assert jobs.run_daily_summary(lambda: _Ctx(env.db), llm=FakeLLM()) is None
+
+
+@pytest.mark.parametrize("status,needle", [
+    (401, "AI_API_KEY"), (402, "شارژ"), (404, "AI_MODEL"), (400, "AI_MODEL"), (429, "فعلاً"), (503, "خطای داخلی"), (418, "پذیرفته نشد"),
+])
+def test_client_explains_http_failures_without_leaking_secrets(monkeypatch, status, needle):
+    def fake_post(url, json=None, headers=None, timeout=None):
+        return httpx.Response(status, json={"error": {"message": "Bearer sk-secret leaked"}}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    with pytest.raises(AiUnavailable) as exc:
+        OpenAICompatClient("https://x.test", "sk-secret", "m").chat([])
+    assert needle in exc.value.message and "sk-secret" not in exc.value.message and "leaked" not in exc.value.message
+
+
+@pytest.mark.parametrize("error,needle", [
+    (httpx.ConnectTimeout("t"), "زمان مجاز"), (httpx.ConnectError("c"), "اتصال سرور"), (httpx.ReadError("r"), "اتصال سرور"),
+])
+def test_client_explains_network_failures(monkeypatch, error, needle):
+    def boom(*a, **k):
+        raise error
+
+    monkeypatch.setattr(httpx, "post", boom)
+    with pytest.raises(AiUnavailable) as exc:
+        OpenAICompatClient("https://x.test", "sk-secret", "m").chat([])
+    assert needle in exc.value.message
+
+
+def test_client_unreadable_success_body(monkeypatch):
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: httpx.Response(200, json={"unexpected": 1}, request=httpx.Request("POST", "https://x.test")))
+    with pytest.raises(AiUnavailable) as exc:
+        OpenAICompatClient("https://x.test", "k", "m").chat([])
+    assert "قابل‌خواندن نبود" in exc.value.message

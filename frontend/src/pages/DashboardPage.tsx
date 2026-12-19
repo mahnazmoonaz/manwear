@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "../api/client";
 import type { DashboardData } from "../api/types";
+import { AiSummaryCard } from "../components/AiSummaryCard";
 import { toFaDigits } from "../i18n/digits";
 import { formatNumber, formatRial } from "../i18n/format";
 
@@ -42,6 +43,8 @@ export function DashboardPage() {
           </div>
         ))}
       </div>
+
+      <AiSummaryCard />
 
       <section aria-labelledby="alerts-h">
         <h2 id="alerts-h">هشدارها</h2>

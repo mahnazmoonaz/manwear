@@ -59,10 +59,10 @@ def _view(row: AiSuggestion) -> dict:
     }
 
 
-def store_suggestion(db: Session, created_by: int | None, s: SuggestionIn, model: str | None) -> dict:
+def store_suggestion(db: Session, created_by: int | None, s: SuggestionIn, model: str | None, extra: dict | None = None) -> dict:
     row = AiSuggestion(
         kind=s.kind, status="proposed", model=model, created_by=created_by,
-        payload={"title": s.title, "reasons": s.reasons, "proposed_action": s.proposed_action.model_dump(), "confidence": s.confidence},
+        payload={"title": s.title, "reasons": s.reasons, "proposed_action": s.proposed_action.model_dump(), "confidence": s.confidence, **(extra or {})},
         evidence=[e.model_dump() for e in s.evidence],
     )
     db.add(row)
@@ -144,5 +144,7 @@ def expire_old(db: Session, days: int = 7) -> int:
 
 
 def has_summary_today(db: Session) -> bool:
+    """خلاصهٔ مدیریتی امروز ساخته شده؟ (تحلیل‌های آماری که kind=summary دارند با کلید `analysis` شمرده نمی‌شوند.)"""
     start, end = reporting._range(local_today(), local_today())
-    return db.scalar(select(func.count()).select_from(AiSuggestion).where(AiSuggestion.kind == "summary", AiSuggestion.created_at >= start, AiSuggestion.created_at < end)) > 0
+    rows = db.scalars(select(AiSuggestion).where(AiSuggestion.kind == "summary", AiSuggestion.created_at >= start, AiSuggestion.created_at < end)).all()
+    return any("analysis" not in (r.payload or {}) for r in rows)

@@ -10,8 +10,9 @@ from app.core.errors import AppError
 from app.core.permissions import require_permission
 from app.core.ratelimit import ask_limiter
 from app.models import User
-from app.schemas.ai_api import AskIn, AskOut, DecideIn, StatusOut, SuggestionOut, SuggestionPage
+from app.schemas.ai_api import AnalyzeOut, AskIn, AskOut, DecideIn, StatusOut, SuggestionOut, SuggestionPage
 from app.services import ai as ai_service
+from app.services import ai_analyses
 from app.services import audit
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -71,3 +72,14 @@ def make_summary(user: User = Depends(use_ai), db: Session = Depends(get_db), ll
     except InvalidAiOutput:
         raise AppError(502, "ai_invalid_output", "خلاصهٔ معتبری از دستیار دریافت نشد. دوباره تلاش کنید.") from None
     return ai_service.store_suggestion(db, user.id, suggestion, getattr(llm, "model", None))
+
+
+@router.post("/analyze", response_model=AnalyzeOut)
+def analyze(user: User = Depends(use_ai), db: Session = Depends(get_db), ip: str | None = Depends(client_ip)):
+    """اجرای تحلیل‌های آماریِ قطعی (بدون مدل زبانی؛ با AI_ENABLED=false هم کار می‌کند).
+    اگر داده کافی نباشد پیشنهادی ساخته نمی‌شود و دلیلش در پاسخ است."""
+    result = ai_analyses.run_all(db, user.id)
+    audit.record(db, user_id=user.id, action="ai.analyze", entity="ai", before=None, ip=ip,
+                 after={"created": result["created"], "analyses": {a["name"]: a["status"] for a in result["analyses"]}})
+    db.commit()
+    return result

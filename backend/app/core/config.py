@@ -14,6 +14,13 @@ class Settings(BaseSettings):
     ai_model: str = "deepseek-chat"
     ai_daily_summary_time: str = "07:00"
     ai_max_asks_per_hour: int = 30
+    # حداقل داده برای تحلیل‌های آماری؛ کمتر از این، پیشنهادی ساخته نمی‌شود و دلیلش گفته می‌شود
+    ai_min_history_days: int = 90
+    ai_min_weeks: int = 8
+    ai_min_orders: int = 30
+    ai_anomaly_z: float = 3.0
+    ai_reorder_lead_days: int = 14
+    ai_delay_prob_threshold: float = 0.5
     tz: str = "Asia/Tehran"
     # production: docs غیرفعال و کلید/رمز پیش‌فرض ممنوع
     app_env: str = "development"

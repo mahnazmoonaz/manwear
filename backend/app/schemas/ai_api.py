@@ -51,3 +51,16 @@ class DecideIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decision: Literal["approve", "reject", "modify"]
     params: dict | None = None
+
+
+class AnalysisItem(BaseModel):
+    name: str
+    label: str
+    status: Literal["ok", "insufficient_data", "error"]
+    created: int
+    reason: str | None
+
+
+class AnalyzeOut(BaseModel):
+    created: int
+    analyses: list[AnalysisItem]

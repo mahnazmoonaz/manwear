@@ -14,6 +14,7 @@ from app.core.db import SessionLocal
 from app.core.timeutil import IRAN_TZ
 from app.models import Role, User
 from app.services import ai as ai_service
+from app.services import ai_analyses
 
 log = logging.getLogger("manwear.jobs")
 _TIME = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
@@ -55,6 +56,18 @@ def run_daily_summary(session_factory=SessionLocal, llm: LLM | None = None, cfg:
             return None
 
 
+def run_daily_analyses(session_factory=SessionLocal, cfg: Settings = default_settings) -> int | None:
+    """تحلیل‌های آماری قطعی (بدون مدل زبانی)؛ تعداد پیشنهادهای تازه را برمی‌گرداند."""
+    with session_factory() as db:
+        try:
+            user = pick_summary_user(db)
+            return ai_analyses.run_all(db, user.id if user else None, cfg)["created"]
+        except Exception as exc:  # noqa: BLE001
+            db.rollback()
+            log.warning("تحلیل‌های روزانه انجام نشد: %s", type(exc).__name__)
+            return None
+
+
 def run_expiry(session_factory=SessionLocal) -> int:
     with session_factory() as db:
         try:
@@ -66,10 +79,13 @@ def run_expiry(session_factory=SessionLocal) -> int:
 
 
 def build_scheduler(cfg: Settings = default_settings) -> BackgroundScheduler | None:
-    if not (cfg.ai_enabled and cfg.ai_api_key):
+    if not cfg.ai_enabled:
         return None
     hour, minute = parse_time(cfg.ai_daily_summary_time)
     scheduler = BackgroundScheduler(timezone=IRAN_TZ)
-    scheduler.add_job(run_daily_summary, CronTrigger(hour=hour, minute=minute, timezone=IRAN_TZ), id="daily_summary", replace_existing=True, misfire_grace_time=3600, coalesce=True)
+    # تحلیل‌های آماری نیازی به کلید مدل ندارند؛ خلاصهٔ مدیریتی فقط با کلید ساخته می‌شود
+    scheduler.add_job(run_daily_analyses, CronTrigger(hour=6, minute=50, timezone=IRAN_TZ), id="daily_analyses", replace_existing=True, misfire_grace_time=3600, coalesce=True)
+    if cfg.ai_api_key:
+        scheduler.add_job(run_daily_summary, CronTrigger(hour=hour, minute=minute, timezone=IRAN_TZ), id="daily_summary", replace_existing=True, misfire_grace_time=3600, coalesce=True)
     scheduler.add_job(run_expiry, CronTrigger(hour=3, minute=0, timezone=IRAN_TZ), id="expire_suggestions", replace_existing=True)
     return scheduler

@@ -388,3 +388,17 @@ export interface ImportResult {
   errors: ImportRowMessage[]; skipped_rows: ImportRowMessage[];
 }
 export interface ImportTemplate { kind: string; csv: string; columns: { name: string; required: boolean; hint: string }[] }
+
+// ---------- دستیار هوشمند ----------
+export interface AiStatus { enabled: boolean; model: string | null }
+export interface AiSource { tool: string; as_of: string; records: { entity: string; id: number }[] }
+export interface AiAnswer { answer: string; answer_withheld: boolean; ungrounded_numbers: string[]; sources: AiSource[]; tools_used: string[] }
+export interface AiEvidence { entity: string; id: number; metric: string; value: number | string }
+export interface AiSuggestion {
+  id: number; kind: string; status: string; model: string | null; created_at: string; decided_by: number | null; decided_at: string | null;
+  payload: { title?: string; message?: string; reasons?: string[]; confidence?: number; proposed_action?: { type: string; params: Record<string, unknown> } };
+  evidence: AiEvidence[] | Record<string, unknown> | null;
+}
+
+export interface AnalysisItem { name: string; label: string; status: "ok" | "insufficient_data" | "error"; created: number; reason: string | null }
+export interface AnalyzeResult { created: number; analyses: AnalysisItem[] }
